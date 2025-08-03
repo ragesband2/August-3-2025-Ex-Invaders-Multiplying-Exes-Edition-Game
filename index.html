@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ex Invaders: Multiplying Exes Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(to bottom, #0a0a2e, #16213e);
+            color: white;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .game-container {
+            width: 800px;
+            height: 600px;
+            position: relative;
+            border: 2px solid #e94560;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+        }
+
+        .game-header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        .score, .level, .lives {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .game-area {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: linear-gradient(to bottom, #0a0a2e, #16213e);
+        }
+
+        .player {
+            position: absolute;
+            bottom: 20px;
+            width: 60px;
+            height: 60px;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><polygon points="50,10 90,90 50,70 10,90" fill="%2333ccff" stroke="%23ffffff" stroke-width="2"/></svg>') no-repeat center center;
+            background-size: contain;
+            z-index: 5;
+        }
+
+        .player.shielded {
+            box-shadow: 0 0 15px #00ffff;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 5px #00ffff; }
+            50% { box-shadow: 0 0 20px #00ffff; }
+            100% { box-shadow: 0 0 5px #00ffff; }
+        }
+
+        .enemy {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="%23e94560" stroke="%23ffffff" stroke-width="2"/><text x="50" y="60" text-anchor="middle" fill="white" font-size="30">X</text></svg>') no-repeat center center;
+            background-size: contain;
+        }
+
+        .enemy.small {
+            width: 25px;
+            height: 25px;
+        }
+
+        .boss {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" rx="10" fill="%23ff0066" stroke="%23ffffff" stroke-width="2"/><text x="50" y="60" text-anchor="middle" fill="white" font-size="40">EX</text></svg>') no-repeat center center;
+            background-size: contain;
+        }
+
+        .boss.medium {
+            width: 70px;
+            height: 70px;
+        }
+
+        .boss.small {
+            width: 40px;
+            height: 40px;
+        }
+
+        .bullet {
+            position: absolute;
+            width: 5px;
+            height: 15px;
+            background: #33ff33;
+            border-radius: 2px;
+            z-index: 6;
+        }
+
+        .enemy-bullet {
+            position: absolute;
+            width: 5px;
+            height: 15px;
+            background: #ff3333;
+            border-radius: 2px;
+            z-index: 6;
+        }
+
+        .explosion {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="%23ffaa00" stroke="%23ffffff" stroke-width="2" opacity="0.8"/></svg>') no-repeat center center;
+            background-size: contain;
+            animation: explode 0.5s forwards;
+            z-index: 7;
+        }
+
+        @keyframes explode {
+            0% { transform: scale(0.1); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+
+        .game-over, .level-complete, .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+        }
+
+        .game-over h2, .level-complete h2, .start-screen h2 {
+            font-size: 36px;
+            margin-bottom: 20px;
+            color: #e94560;
+        }
+
+        .game-over p, .level-complete p, .start-screen p {
+            font-size: 18px;
+            margin-bottom: 30px;
+            text-align: center;
+            max-width: 80%;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 18px;
+            background: #e94560;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #c13651;
+        }
+
+        .ai-narration {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 5px;
+            font-size: 14px;
+            text-align: center;
+            z-index: 8;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .power-up {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            z-index: 4;
+        }
+
+        .power-up.shield {
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50,10 L90,30 L90,70 Q90,90 50,95 Q10,90 10,70 L10,30 Z" fill="%2300ffff" stroke="%23ffffff" stroke-width="2"/></svg>') no-repeat center center;
+            background-size: contain;
+        }
+
+        .power-up.extra-life {
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50,85 C20,85 20,60 20,60 Q20,40 50,15 Q80,40 80,60 Q80,85 50,85 Z" fill="%23ff3399" stroke="%23ffffff" stroke-width="2"/></svg>') no-repeat center center;
+            background-size: contain;
+        }
+
+        .level-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            color: #e94560;
+            text-shadow: 0 0 10px rgba(233, 69, 96, 0.8);
+            z-index: 15;
+            opacity: 0;
+            animation: levelShow 2s forwards;
+        }
+
+        @keyframes levelShow {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-header">
+            <div class="score">Score: <span id="score">0</span></div>
+            <div class="level">Level: <span id="level">1</span></div>
+            <div class="lives">Lives: <span id="lives">3</span></div>
+        </div>
+        
+        <div class="game-area" id="gameArea">
+            <div class="player" id="player"></div>
+        </div>
+        
+        <div class="ai-narration" id="aiNarration">Welcome to Ex Invaders: Multiplying Exes Edition! Use arrow keys to move and space to shoot.</div>
+        
+        <div class="start-screen" id="startScreen">
+            <h2>Ex Invaders: Multiplying Exes Edition</h2>
+            <p>Shoot your exes and watch them multiply!<br>
+            Defeat bosses every level and collect power-ups for shields and extra lives!</p>
+            <button id="startButton">Start Game</button>
+        </div>
+        
+        <div class="game-over hidden" id="gameOver">
+            <h2>Game Over</h2>
+            <p>Your heart was broken too many times. But don't worry, love will find you again!</p>
+            <button id="restartButton">Try Again</button>
+        </div>
+        
+        <div class="level-complete hidden" id="levelComplete">
+            <h2>Level Complete!</h2>
+            <p>You've moved on to the next chapter of your life!</p>
+            <button id="nextLevelButton">Next Level</button>
+        </div>
+    </div>
+
+    <script>
+        // Game variables
+        const gameArea = document.getElementById('gameArea');
+        const player = document.getElementById('player');
+        const scoreElement = document.getElementById('score');
+        const levelElement = document.getElementById('level');
+        const livesElement = document.getElementById('lives');
+        const aiNarration = document.getElementById('aiNarration');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOver');
+        const levelCompleteScreen = document.getElementById('levelComplete');
+        const startButton = document.getElementById('startButton');
+        const restartButton = document.getElementById('restartButton');
+        const nextLevelButton = document.getElementById('nextLevelButton');
+        
+        let playerPosition = { x: 370, y: 520 };
+        let playerSpeed = 5;
+        let bullets = [];
+        let enemies = [];
+        let bosses = [];
+        let enemyBullets = [];
+        let powerUps = [];
+        let explosions = [];
+        let score = 0;
+        let level = 1;
+        let lives = 3;
+        let gameActive = false;
+        let keys = {};
+        let enemySpeed = 1;
+        let enemyDirection = 1;
+        let lastEnemyShot = 0;
+        let enemyShootInterval = 2000;
+        let bossActive = false;
+        let bossHealth = 0;
+        let maxBossHealth = 0;
+        let powerUpActive = false;
+        let powerUpTimer = 0;
+        let lastPowerUp = 0;
+        let powerUpInterval = 15000;
+        let shieldActive = false;
+        let shieldTimer = 0;
+        
+        // Sound effects (simulated with Web Audio API)
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(frequency, duration, type = 'sine') {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = type;
+            oscillator.frequency.value = frequency;
+            gainNode.gain.value = 0.2;
+            
+            oscillator.start();
+            
+            setTimeout(() => {
+                oscillator.stop();
+            }, duration);
+        }
+        
+        // AI Narration with Speech Synthesis
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.9;
+                utterance.pitch = 1;
+                utterance.volume = 0.8;
+                speechSynthesis.speak(utterance);
+            }
+            aiNarration.textContent = text;
+        }
+        
+        // Event listeners
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            if (e.key === ' ' && gameActive) {
+                shootBullet();
+                e.preventDefault();
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+        
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', restartGame);
+        nextLevelButton.addEventListener('click', nextLevel);
+        
+        // Game functions
+        function startGame() {
+            startScreen.classList.add('hidden');
+            gameActive = true;
+            resetLevel();
+            speak("Level 1: The Breakup Begins! Defend your heart!");
+            gameLoop();
+        }
+        
+        function restartGame() {
+            gameOverScreen.classList.add('hidden');
+            score = 0;
+            level = 1;
+            lives = 3;
+            updateUI();
+            gameActive = true;
+            resetLevel();
+            speak("Starting over! Sometimes you have to begin again to move forward.");
+            gameLoop();
+        }
+        
+        function nextLevel() {
+            levelCompleteScreen.classList.add('hidden');
+            level++;
+            updateUI();
+            gameActive = true;
+            resetLevel();
+            speak(`Level ${level}: New challenges await! Keep moving forward!`);
+            gameLoop();
+        }
+        
+        function resetLevel() {
+            // Clear all game objects
+            bullets = [];
+            enemies = [];
+            bosses = [];
+            enemyBullets = [];
+            powerUps = [];
+            explosions = [];
+            bossActive = false;
+            powerUpActive = false;
+            powerUpTimer = 0;
+            shieldActive = false;
+            shieldTimer = 0;
+            
+            // Remove shield from player
+            player.classList.remove('shielded');
+            
+            // Reset player position
+            playerPosition = { x: 370, y: 520 };
+            player.style.left = playerPosition.x + 'px';
+            player.style.bottom = (600 - playerPosition.y - 60) + 'px';
+            
+            // Clear DOM elements
+            document.querySelectorAll('.bullet, .enemy, .boss, .enemy-bullet, .power-up, .explosion').forEach(el => el.remove());
+            
+            // Show level indicator
+            const levelIndicator = document.createElement('div');
+            levelIndicator.classList.add('level-indicator');
+            levelIndicator.textContent = `LEVEL ${level}`;
+            gameArea.appendChild(levelIndicator);
+            
+            setTimeout(() => {
+                levelIndicator.remove();
+            }, 2000);
+            
+            // Create enemies and boss based on level
+            createEnemies();
+            createBoss();
+            
+            // Increase difficulty with level
+            enemySpeed = 1 + (level * 0.2);
+            enemyShootInterval = Math.max(500, 2000 - (level * 50));
+            powerUpInterval = Math.max(5000, 15000 - (level * 100));
+        }
+        
+        function createEnemies() {
+            const rows = Math.min(5, 2 + Math.floor(level / 10));
+            const cols = Math.min(10, 5 + Math.floor(level / 5));
+            const enemySpacing = 50;
+            const startX = (800 - (cols * enemySpacing)) / 2;
+            
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    const enemy = document.createElement('div');
+                    enemy.classList.add('enemy');
+                    enemy.style.left = (startX + col * enemySpacing) + 'px';
+                    enemy.style.top = (50 + row * enemySpacing) + 'px';
+                    gameArea.appendChild(enemy);
+                    
+                    enemies.push({
+                        element: enemy,
+                        x: startX + col * enemySpacing,
+                        y: 50 + row * enemySpacing,
+                        size: 'large',
+                        health: 3
+                    });
+                }
+            }
+        }
+        
+        function createBoss() {
+            const boss = document.createElement('div');
+            boss.classList.add('boss');
+            boss.style.left = '350px';
+            boss.style.top = '50px';
+            gameArea.appendChild(boss);
+            
+            bossHealth = 5 + level;
+            maxBossHealth = bossHealth;
+            bossActive = true;
+            
+            bosses.push({
+                element: boss,
+                x: 350,
+                y: 50,
+                size: 'large',
+                health: bossHealth
+            });
+            
+            speak(`Watch out! It's your Ex-Boss! They have ${bossHealth} hearts to break!`);
+        }
+        
+        function multiplyEnemy(enemy) {
+            if (enemy.size === 'large') {
+                // Create two medium enemies
+                for (let i = 0; i < 2; i++) {
+                    const newEnemy = document.createElement('div');
+                    newEnemy.classList.add('enemy', 'medium');
+                    newEnemy.style.left = (enemy.x + (i * 30 - 15)) + 'px';
+                    newEnemy.style.top = (enemy.y + 20) + 'px';
+                    gameArea.appendChild(newEnemy);
+                    
+                    enemies.push({
+                        element: newEnemy,
+                        x: enemy.x + (i * 30 - 15),
+                        y: enemy.y + 20,
+                        size: 'medium',
+                        health: 2
+                    });
+                }
+                speak("Oh no! Your ex multiplied into two medium exes!");
+            } else if (enemy.size === 'medium') {
+                // Create two small enemies
+                for (let i = 0; i < 2; i++) {
+                    const newEnemy = document.createElement('div');
+                    newEnemy.classList.add('enemy', 'small');
+                    newEnemy.style.left = (enemy.x + (i * 20 - 10)) + 'px';
+                    newEnemy.style.top = (enemy.y + 15) + 'px';
+                    gameArea.appendChild(newEnemy);
+                    
+                    enemies.push({
+                        element: newEnemy,
+                        x: enemy.x + (i * 20 - 10),
+                        y: enemy.y + 15,
+                        size: 'small',
+                        health: 1
+                    });
+                }
+                speak("Your ex multiplied again! Now they're small but numerous!");
+            }
+        }
+        
+        function multiplyBoss(boss) {
+            if (boss.size === 'large') {
+                // Create two medium bosses
+                for (let i = 0; i < 2; i++) {
+                    const newBoss = document.createElement('div');
+                    newBoss.classList.add('boss', 'medium');
+                    newBoss.style.left = (boss.x + (i * 60 - 30)) + 'px';
+                    newBoss.style.top = (boss.y + 30) + 'px';
+                    gameArea.appendChild(newBoss);
+                    
+                    bosses.push({
+                        element: newBoss,
+                        x: boss.x + (i * 60 - 30),
+                        y: boss.y + 30,
+                        size: 'medium',
+                        health: Math.ceil(boss.health / 2)
+                    });
+                }
+                speak("Your Ex-Boss split into two smaller bosses!");
+            } else if (boss.size === 'medium') {
+                // Create two small bosses
+                for (let i = 0; i < 2; i++) {
+                    const newBoss = document.createElement('div');
+                    newBoss.classList.add('boss', 'small');
+                    newBoss.style.left = (boss.x + (i * 40 - 20)) + 'px';
+                    newBoss.style.top = (boss.y + 20) + 'px';
+                    gameArea.appendChild(newBoss);
+                    
+                    bosses.push({
+                        element: newBoss,
+                        x: boss.x + (i * 40 - 20),
+                        y: boss.y + 20,
+                        size: 'small',
+                        health: 1
+                    });
+                }
+                speak("The bosses multiplied again! They're getting smaller but more numerous!");
+            }
+        }
+        
+        function shootBullet() {
+            if (!gameActive) return;
+            
+            const bullet = document.createElement('div');
+            bullet.classList.add('bullet');
+            bullet.style.left = (playerPosition.x + 27) + 'px';
+            bullet.style.bottom = (600 - playerPosition.y) + 'px';
+            gameArea.appendChild(bullet);
+            
+            bullets.push({
+                element: bullet,
+                x: playerPosition.x + 27,
+                y: playerPosition.y
+            });
+            
+            playSound(440, 100);
+            
+            // Triple shot if power-up is active
+            if (powerUpActive) {
+                const bullet2 = document.createElement('div');
+                bullet2.classList.add('bullet');
+                bullet2.style.left = (playerPosition.x + 10) + 'px';
+                bullet2.style.bottom = (600 - playerPosition.y) + 'px';
+                gameArea.appendChild(bullet2);
+                
+                bullets.push({
+                    element: bullet2,
+                    x: playerPosition.x + 10,
+                    y: playerPosition.y
+                });
+                
+                const bullet3 = document.createElement('div');
+                bullet3.classList.add('bullet');
+                bullet3.style.left = (playerPosition.x + 44) + 'px';
+                bullet3.style.bottom = (600 - playerPosition.y) + 'px';
+                gameArea.appendChild(bullet3);
+                
+                bullets.push({
+                    element: bullet3,
+                    x: playerPosition.x + 44,
+                    y: playerPosition.y
+                });
+            }
+        }
+        
+        function enemyShoot(enemy) {
+            if (!gameActive) return;
+            
+            const bullet = document.createElement('div');
+            bullet.classList.add('enemy-bullet');
+            bullet.style.left = (enemy.x + 17) + 'px';
+            bullet.style.top = (enemy.y + 40) + 'px';
+            gameArea.appendChild(bullet);
+            
+            enemyBullets.push({
+                element: bullet,
+                x: enemy.x + 17,
+                y: enemy.y + 40
+            });
+            
+            playSound(220, 100, 'square');
+        }
+        
+        function bossShoot(boss) {
+            if (!gameActive) return;
+            
+            const bulletCount = 3 + Math.floor(level / 10);
+            const spread = 20;
+            
+            for (let i = 0; i < bulletCount; i++) {
+                const bullet = document.createElement('div');
+                bullet.classList.add('enemy-bullet');
+                bullet.style.left = (boss.x + 45) + 'px';
+                bullet.style.top = (boss.y + 100) + 'px';
+                gameArea.appendChild(bullet);
+                
+                enemyBullets.push({
+                    element: bullet,
+                    x: boss.x + 45,
+                    y: boss.y + 100,
+                    angle: (i - (bulletCount - 1) / 2) * spread
+                });
+            }
+            
+            playSound(150, 200, 'sawtooth');
+        }
+        
+        function createExplosion(x, y) {
+            const explosion = document.createElement('div');
+            explosion.classList.add('explosion');
+            explosion.style.left = (x - 25) + 'px';
+            explosion.style.top = (y - 25) + 'px';
+            gameArea.appendChild(explosion);
+            
+            playSound(110, 300, 'sawtooth');
+            
+            setTimeout(() => {
+                explosion.remove();
+            }, 500);
+        }
+        
+        function createPowerUp(x, y, type) {
+            const powerUp = document.createElement('div');
+            powerUp.classList.add('power-up', type);
+            powerUp.style.left = x + 'px';
+            powerUp.style.top = y + 'px';
+            gameArea.appendChild(powerUp);
+            
+            powerUps.push({
+                element: powerUp,
+                x: x,
+                y: y,
+                type: type
+            });
+            
+            if (type === 'shield') {
+                speak("Shield power-up! Collect for temporary invincibility!");
+            } else {
+                speak("Extra life power-up! Collect to gain a life!");
+            }
+        }
+        
+        function updatePlayer() {
+            if (keys['ArrowLeft'] && playerPosition.x > 0) {
+                playerPosition.x -= playerSpeed;
+            }
+            if (keys['ArrowRight'] && playerPosition.x < 740) {
+                playerPosition.x += playerSpeed;
+            }
+            if (keys['ArrowUp'] && playerPosition.y > 100) {
+                playerPosition.y -= playerSpeed;
+            }
+            if (keys['ArrowDown'] && playerPosition.y < 540) {
+                playerPosition.y += playerSpeed;
+            }
+            
+            player.style.left = playerPosition.x + 'px';
+            player.style.bottom = (600 - playerPosition.y - 60) + 'px';
+            
+            // Update shield timer
+            if (shieldActive) {
+                shieldTimer -= 16;
+                if (shieldTimer <= 0) {
+                    shieldActive = false;
+                    player.classList.remove('shielded');
+                    speak("Shield expired! You're vulnerable again!");
+                }
+            }
+        }
+        
+        function updateBullets() {
+            // Update player bullets
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const bullet = bullets[i];
+                bullet.y -= 8;
+                bullet.element.style.bottom = (600 - bullet.y) + 'px';
+                
+                // Remove if off screen
+                if (bullet.y < 0) {
+                    bullet.element.remove();
+                    bullets.splice(i, 1);
+                    continue;
+                }
+                
+                // Check collision with enemies
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    const enemy = enemies[j];
+                    const enemyWidth = enemy.size === 'large' ? 40 : (enemy.size === 'medium' ? 30 : 25);
+                    const enemyHeight = enemy.size === 'large' ? 40 : (enemy.size === 'medium' ? 30 : 25);
+                    
+                    if (
+                        bullet.x > enemy.x &&
+                        bullet.x < enemy.x + enemyWidth &&
+                        bullet.y > enemy.y &&
+                        bullet.y < enemy.y + enemyHeight
+                    ) {
+                        // Hit enemy
+                        createExplosion(enemy.x + enemyWidth/2, enemy.y + enemyHeight/2);
+                        bullet.element.remove();
+                        bullets.splice(i, 1);
+                        
+                        enemy.health--;
+                        
+                        if (enemy.health <= 0) {
+                            // Enemy destroyed
+                            enemy.element.remove();
+                            enemies.splice(j, 1);
+                            
+                            score += enemy.size === 'large' ? 30 : (enemy.size === 'medium' ? 20 : 10);
+                            updateUI();
+                            
+                            // Chance to drop power-up
+                            if (Math.random() < 0.3) {
+                                const powerUpType = Math.random() < 0.5 ? 'shield' : 'extra-life';
+                                createPowerUp(enemy.x, enemy.y, powerUpType);
+                            }
+                        } else {
+                            // Multiply enemy
+                            multiplyEnemy(enemy);
+                            enemy.element.remove();
+                            enemies.splice(j, 1);
+                        }
+                        
+                        break;
+                    }
+                }
+                
+                // Check collision with bosses
+                for (let j = bosses.length - 1; j >= 0; j--) {
+                    const boss = bosses[j];
+                    const bossWidth = boss.size === 'large' ? 100 : (boss.size === 'medium' ? 70 : 40);
+                    const bossHeight = boss.size === 'large' ? 100 : (boss.size === 'medium' ? 70 : 40);
+                    
+                    if (
+                        bullet.x > boss.x &&
+                        bullet.x < boss.x + bossWidth &&
+                        bullet.y > boss.y &&
+                        bullet.y < boss.y + bossHeight
+                    ) {
+                        // Hit boss
+                        createExplosion(bullet.x, bullet.y);
+                        bullet.element.remove();
+                        bullets.splice(i, 1);
+                        
+                        boss.health--;
+                        score += 5;
+                        updateUI();
+                        
+                        if (boss.health <= 0) {
+                            // Boss destroyed
+                            createExplosion(boss.x + bossWidth/2, boss.y + bossHeight/2);
+                            boss.element.remove();
+                            bosses.splice(j, 1);
+                            
+                            score += boss.size === 'large' ? 150 : (boss.size === 'medium' ? 100 : 50);
+                            updateUI();
+                            
+                            if (bosses.length === 0) {
+                                bossActive = false;
+                                speak("You've defeated your Ex-Boss! Your heart is healing!");
+                            }
+                        } else {
+                            // Multiply boss
+                            multiplyBoss(boss);
+                            boss.element.remove();
+                            bosses.splice(j, 1);
+                        }
+                        
+                        break;
+                    }
+                }
+            }
+            
+            // Update enemy bullets
+            const currentTime = Date.now();
+            for (let i = enemyBullets.length - 1; i >= 0; i--) {
+                const bullet = enemyBullets[i];
+                
+                if (bullet.angle !== undefined) {
+                    // Boss bullet with angle
+                    bullet.y += 5;
+                    bullet.x += Math.sin(bullet.angle * Math.PI / 180) * 5;
+                } else {
+                    // Regular enemy bullet
+                    bullet.y += 4;
+                }
+                
+                bullet.element.style.top = bullet.y + 'px';
+                bullet.element.style.left = bullet.x + 'px';
+                
+                // Remove if off screen
+                if (bullet.y > 600) {
+                    bullet.element.remove();
+                    enemyBullets.splice(i, 1);
+                    continue;
+                }
+                
+                // Check collision with player
+                if (
+                    bullet.x > playerPosition.x &&
+                    bullet.x < playerPosition.x + 60 &&
+                    bullet.y > playerPosition.y &&
+                    bullet.y < playerPosition.y + 60
+                ) {
+                    // Hit player
+                    if (!shieldActive) {
+                        createExplosion(playerPosition.x + 30, playerPosition.y + 30);
+                        bullet.element.remove();
+                        enemyBullets.splice(i, 1);
+                        
+                        lives--;
+                        updateUI();
+                        
+                        if (lives <= 0) {
+                            gameOver();
+                        } else {
+                            speak("Ouch! Your heart was hurt! Be careful!");
+                        }
+                    } else {
+                        // Shield blocked the bullet
+                        createExplosion(bullet.x, bullet.y);
+                        bullet.element.remove();
+                        enemyBullets.splice(i, 1);
+                        speak("Blocked by shield!");
+                    }
+                }
+            }
+        }
+        
+        function updateEnemies() {
+            let shouldMoveDown = false;
+            
+            // Check if any enemy hits the edge
+            for (const enemy of enemies) {
+                const enemyWidth = enemy.size === 'large' ? 40 : (enemy.size === 'medium' ? 30 : 25);
+                if ((enemyDirection > 0 && enemy.x > 800 - enemyWidth - 10) || (enemyDirection < 0 && enemy.x < 10)) {
+                    shouldMoveDown = true;
+                    break;
+                }
+            }
+            
+            // Move enemies
+            for (const enemy of enemies) {
+                const enemyWidth = enemy.size === 'large' ? 40 : (enemy.size === 'medium' ? 30 : 25);
+                const enemyHeight = enemy.size === 'large' ? 40 : (enemy.size === 'medium' ? 30 : 25);
+                
+                if (shouldMoveDown) {
+                    enemy.y += 20;
+                } else {
+                    enemy.x += enemySpeed * enemyDirection;
+                }
+                
+                enemy.element.style.left = enemy.x + 'px';
+                enemy.element.style.top = enemy.y + 'px';
+                
+                // Check if enemy reached player
+                if (enemy.y > 500) {
+                    gameOver();
+                }
+            }
+            
+            if (shouldMoveDown) {
+                enemyDirection *= -1;
+            }
+            
+            // Enemy shooting
+            const currentTime = Date.now();
+            if (currentTime - lastEnemyShot > enemyShootInterval && enemies.length > 0) {
+                const randomEnemy = enemies[Math.floor(Math.random() * enemies.length)];
+                enemyShoot(randomEnemy);
+                lastEnemyShot = currentTime;
+            }
+        }
+        
+        function updateBosses() {
+            const currentTime = Date.now();
+            
+            for (const boss of bosses) {
+                const bossWidth = boss.size === 'large' ? 100 : (boss.size === 'medium' ? 70 : 40);
+                const bossHeight = boss.size === 'large' ? 100 : (boss.size === 'medium' ? 70 : 40);
+                
+                // Boss movement
+                boss.x += Math.sin(currentTime / 1000) * 2;
+                boss.element.style.left = boss.x + 'px';
+                
+                // Boss shooting
+                if (currentTime - lastEnemyShot > enemyShootInterval * 1.5) {
+                    bossShoot(boss);
+                    lastEnemyShot = currentTime;
+                }
+            }
+        }
+        
+        function updatePowerUps() {
+            const currentTime = Date.now();
+            
+            // Update existing power-ups
+            for (let i = powerUps.length - 1; i >= 0; i--) {
+                const powerUp = powerUps[i];
+                
+                // Move power-up down
+                powerUp.y += 2;
+                powerUp.element.style.top = powerUp.y + 'px';
+                
+                // Remove if off screen
+                if (powerUp.y > 600) {
+                    powerUp.element.remove();
+                    powerUps.splice(i, 1);
+                    continue;
+                }
+                
+                // Check collision with player
+                if (
+                    powerUp.x + 15 > playerPosition.x &&
+                    powerUp.x < playerPosition.x + 60 &&
+                    powerUp.y + 15 > playerPosition.y &&
+                    powerUp.y < playerPosition.y + 60
+                ) {
+                    // Collected power-up
+                    powerUp.element.remove();
+                    powerUps.splice(i, 1);
+                    
+                    if (powerUp.type === 'shield') {
+                        shieldActive = true;
+                        shieldTimer = 10000; // 10 seconds
+                        player.classList.add('shielded');
+                        speak("Shield activated! You're invincible for 10 seconds!");
+                    } else if (powerUp.type === 'extra-life') {
+                        lives++;
+                        updateUI();
+                        speak("Extra life gained! Your heart is stronger now!");
+                    }
+                    
+                    score += 50;
+                    updateUI();
+                }
+            }
+        }
+        
+        function checkLevelComplete() {
+            if (enemies.length === 0 && bosses.length === 0) {
+                levelComplete();
+            }
+        }
+        
+        function updateUI() {
+            scoreElement.textContent = score;
+            levelElement.textContent = level;
+            livesElement.textContent = lives;
+        }
+        
+        function gameOver() {
+            gameActive = false;
+            gameOverScreen.classList.remove('hidden');
+            speak("Game over! Your heart was broken too many times. But don't worry, love will find you again!");
+        }
+        
+        function levelComplete() {
+            gameActive = false;
+            levelCompleteScreen.classList.remove('hidden');
+            speak(`Level ${level} complete! You've moved on to the next chapter of your life!`);
+        }
+        
+        function gameLoop() {
+            if (!gameActive) return;
+            
+            updatePlayer();
+            updateBullets();
+            updateEnemies();
+            updateBosses();
+            updatePowerUps();
+            checkLevelComplete();
+            
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
